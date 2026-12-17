@@ -32,7 +32,7 @@ In this project I built a low-cost LED dome for multi-view photometric stereo. I
 \end{abstract}
 
 \section{Introduction}
-Making realistic 3D assets by hand in Maya, Blender or Houdini takes a lot of time, and in the end the result is only the approximation of an artist, not the real object. A faster way is to capture the real object directly and transform it into a textured 3D model that we can use as synthetic data. But photos alone are not enough for that. In one photo, the shape of the object, its colour and the lighting are all mixed together, so the shadows and the highlights end up baked in the texture. To separate them, you need a controlled setup, with lights at known positions, a calibrated camera and a known rotation of the object between the views. This is why I went with a dome. Compared to a normal photo setup, every light is fixed at a known position and the room light is blocked, so each image is taken under a light that we control and that is calibrated. Then photometric stereo uses the change of brightness between the lights to find the orientation of the surface at every pixel, which keeps the small details that multi-view geometry alone usually smooths out. This paper presents the system I built, a 3D-printed LED dome for multi-view photometric stereo. The long-term goal is to make the generation of synthetic data faster, and since it works for basically any object that fits in the dome, it is not really limited to one specific field.
+Making realistic 3D assets by hand in Maya, Blender or Houdini takes a lot of time, and in the end the result is only the approximation of an artist, not the real object. I come from 3D animation, so I've run into this many times. A faster way is to capture the real object directly and transform it into a textured 3D model that we can use as synthetic data. But photos alone are not enough for that. In one photo, the shape of the object, its colour and the lighting are all mixed together, so the shadows and the highlights end up baked in the texture. To separate them, you need a controlled setup, with lights at known positions, a calibrated camera and a known rotation of the object between the views. This is why I went with a dome. Compared to a normal photo setup, every light is fixed at a known position and the room light is blocked, so each image is taken under a light that we control and that is calibrated. Then photometric stereo uses the change of brightness between the lights to find the orientation of the surface at every pixel, which keeps the small details that multi-view geometry alone usually smooths out. The objective of this project is to build this system completely, from the hardware to the 3D model, and to check whether it gives a faithful model. The long-term goal is to make the generation of synthetic data faster, and since it works for basically any object that fits in the dome, it is not really limited to one specific field.
 
 \section{Related Work}
 \paragraph{Photometric stereo.} Photometric stereo was introduced by Woodham~\cite{woodham1980}. He showed that a few images under different lights are enough to find the orientation of every point on a surface. The original method assumes distant lights of equal power. In my case the LEDs are close to the object, so this is not true anymore, and the position, the power and the beam of each LED need to be modelled and calibrated~\cite{queau2018}. More recently, neural networks like SDM-UniPS~\cite{ikehata2023} estimate the normals and the albedo directly from the images, without requiring the light positions.
@@ -44,13 +44,13 @@ Making realistic 3D assets by hand in Maya, Blender or Houdini takes a lot of ti
 In this work I put these pieces together in one low-cost system. The dome, the electronics and the calibration are all made by me from scratch, and for the reconstruction I used existing neural methods.
 
 \section{Background}
-Photometric stereo~\cite{woodham1980} finds the orientation of a surface from images taken by a camera that doesn't move, under different lights. The intensity of a pixel depends on the angle between the surface normal and the light direction, so by changing only the light, the shading encodes the local orientation of the surface. For a matte (Lambertian) surface, the brightness of a pixel under the light $k$ is
+Photometric stereo~\cite{woodham1980} finds the orientation of a surface from images taken by a camera that doesn't move, under different lights. The intensity of a pixel depends on the angle between the surface normal and the light direction, so by changing only the light, the shading encodes the local orientation of the surface. Figure~\ref{fig:lights} shows one view of the knight under each of the 16 LEDs. For a matte (Lambertian) surface, the brightness of a pixel under the light $k$ is
 \begin{equation}
-I_k = \rho\,\max(\mathbf{n}\cdot\mathbf{l}_k, 0),
+I_k = \rho\,\max(n\cdot l_k, 0),
 \end{equation}
-where $\rho$ is the albedo, $\mathbf{n}$ the surface normal and $\mathbf{l}_k$ the direction of the light. If we write $\mathbf{g} = \rho\,\mathbf{n}$ and we stack the $m$ lights, we get the linear system $\mathbf{I} = L\,\mathbf{g}$, with three unknowns for each pixel. With $m \geq 3$ lights, it can be solved with least squares,
+where $\rho$ is the albedo, $n$ the surface normal and $l_k$ the direction of the light. If we write $g = \rho\,n$ and we stack the $m$ lights, we get the linear system $I = L\,g$, with three unknowns for each pixel. With $m \geq 3$ lights, it can be solved with least squares,
 \begin{equation}
-\hat{\mathbf{g}} = (L^\top L)^{-1} L^\top \mathbf{I}, \qquad \hat{\rho} = \|\hat{\mathbf{g}}\|, \qquad \hat{\mathbf{n}} = \hat{\mathbf{g}} / \|\hat{\mathbf{g}}\|.
+\hat{g} = (L^\top L)^{-1} L^\top I, \qquad \hat{\rho} = \|\hat{g}\|, \qquad \hat{n} = \hat{g} / \|\hat{g}\|.
 \end{equation}
 Since each pixel is solved independently, photometric stereo recovers high-frequency details such as small bumps and engravings. However, a single view only constrains the gradient of the visible surface, not the full shape of the object. Integrating the normal field of one view tends to lose the global depth, so a complete model requires combining many views around the object.
 
@@ -68,7 +68,7 @@ The system has four parts: a dome that holds the lights, a camera, a turntable a
 
 \paragraph{LEDs.} There are sixteen Luxeon SW-01 white LEDs mounted at three heights (5, 10 and 1 LEDs). Photometric stereo needs at least three lights to solve the normal of a surface. With sixteen, the system is over-determined, so the least squares fit averages the noise of the image, and a point can still be solved even if some LEDs are hidden by the object or make a specular highlight. Putting the LEDs at different heights also changes the elevation of the light, and this makes the system better conditioned. Each LED is driven by an LM317 constant-current source at around 320~mA, so its brightness stays stable from one capture to the other.
 
-\paragraph{Camera.} A LUCID Triton TRI050S-CC 5~MP colour industrial camera with a Fujinon HF25XA-5M 25~mm lens looks at the object through an oblique port at $52.6^\circ$ of elevation. One pixel covers about 0.059~mm on the object, so the field of view is around $14 \times 12$~cm, which limits the size of the object to about 12~cm. The controller triggers the camera, and the camera records raw Bayer images with a fixed exposure. Raw images are important here, because photometric stereo assumes that the value of a pixel is proportional to the light it receives, and the gamma curve and the automatic exposure of a consumer camera break this assumption.
+\paragraph{Camera.} A LUCID Triton TRI050S-CC 5~MP colour industrial camera with a Fujinon HF25XA-5M 25~mm lens looks at the object through an oblique port at $52.6^\circ$ of elevation. One pixel covers about 0.059~mm on the object. With a $2448 \times 2048$ pixel sensor, the field of view is $2448 \times 0.059 \approx 144$~mm by $2048 \times 0.059 \approx 121$~mm, so around $14 \times 12$~cm, which limits the size of the object to about 12~cm. The controller triggers the camera, and the camera records raw Bayer images with a fixed exposure. Raw images are important here, because photometric stereo assumes that the value of a pixel is proportional to the light it receives, and the gamma curve and the automatic exposure of a consumer camera break this assumption.
 
 \paragraph{Turntable.} The object sits on a turntable of 160~mm driven by a NEMA~17 stepper motor and a TMC2209 driver, with 3{,}200 microsteps per turn. Between each view the object turns by $10^\circ$, so we get 36 views per turn without touching it by hand, and the rotation is always the same.
 
@@ -84,9 +84,9 @@ The system has four parts: a dome that holds the lights, a camera, a turntable a
 \section{Calibration}
 The basic photometric stereo model assumes distant lights of equal power. In my dome the LEDs are only at 300~mm from the object, so the direction of the light changes across the object, the intensity drops with the squared distance, and each LED emits less light away from its optical axis. A more complete model of the image is
 \begin{equation}
-I_k(\mathbf{x}) = E_k\,\rho(\mathbf{x})\,\frac{\max(\mathbf{n}\cdot\mathbf{l}_k(\mathbf{x}),0)}{\|\mathbf{s}_k-\mathbf{x}\|^2}\,D_k(\mathbf{x}),
+I_k(x) = E_k\,\rho(x)\,\frac{\max(n\cdot l_k(x),0)}{\|s_k-x\|^2}\,D_k(x),
 \end{equation}
-where $E_k$ is the power of the LED $k$, $\mathbf{s}_k$ its position and $D_k$ its beam profile. Also, I assembled the dome by hand, so the real values are not exactly the ones of the CAD model. So I measured each of these parameters with a calibration object made for it.
+where $E_k$ is the power of the LED $k$, $s_k$ its position and $D_k$ its beam profile. Also, I assembled the dome by hand, so the real values are not exactly the ones of the CAD model. So I measured each of these parameters with a calibration object made for it, and Figure~\ref{fig:calib} summarizes the results.
 
 \paragraph{Camera.} With a checkerboard in 12 poses, I got the intrinsic matrix $K$ and the lens distortion with the method of Zhang~\cite{zhang2000}. The median reprojection error is 0.10~px (RMS 0.123~px), and the maximum distortion of the lens is 13.4~px, which confirms that it must be corrected.
 
@@ -122,15 +122,15 @@ where $E_k$ is the power of the LED $k$, $\mathbf{s}_k$ its position and $D_k$ i
 \section{Reconstruction Pipeline}
 Figure~\ref{fig:pipeline} shows the whole pipeline, from the raw images to the textured model. I will go through it step by step.
 
-\paragraph{Test object and capture.} For the test object I used a chess knight, because it is small (40~mm high) and it has a lot of fine details. I captured the knight in 7 orientations, five for the top and the sides and two for the bottom. Each orientation gives 36 views of the turntable under 16 LEDs, so in total it's $7 \times 36 \times 16 = 4{,}032$ raw images (around 50~GB). One orientation of 576 images takes about one minute, so almost ten images per second, and the full capture takes around seven minutes plus the time to turn the object by hand. From all this, I kept 168 views for the reconstruction.
+\paragraph{Test object and capture.} For the test object I used a chess knight, because it is small (40~mm high) and it has a lot of fine details. I captured the knight in 7 orientations, five for the top and the sides and two for the bottom. Each orientation gives 36 views of the turntable under 16 LEDs, so in total it's $7 \times 36 \times 16 = 4{,}032$ raw images (around 50~GB). With the delays in the firmware, each image takes at least 150~ms (LED on, exposure and margin), so one orientation of 576 images takes at least a minute and a half, and a few minutes with a longer exposure. The full capture takes seven times that, plus the time to turn the object by hand. From all this, I kept 168 views for the reconstruction.
 
 \paragraph{Camera poses.} I glued the knight on the calibration checkerboard, so the board is also visible in every image. Then the pose of the camera for each view is measured directly, by minimizing the reprojection error of the corners of the board,
 \begin{equation}
-\min_{R,\mathbf{t}} \sum_i \left\| \mathbf{u}_i - \pi\!\left(K, \mathbf{d}, R\mathbf{X}_i + \mathbf{t}\right) \right\|^2,
+\min_{R,t} \sum_i \left\| u_i - \pi\!\left(K, d, RX_i + t\right) \right\|^2,
 \end{equation}
 which I solved with PnP and RANSAC~\cite{fischler1981}. The pose was found in 33 to 36 of the 36 views of each orientation, with consistency checks between 0.2 and 0.5~mm.
 
-\paragraph{Masks.} The board is black and white and the knight has colour, so a simple rule in the HSV space can separate them. A pixel is part of the object when its saturation $S > 70$ and its value $V > 35$. I expected the SAM segmentation model~\cite{kirillov2023} to perform better, but this simple rule gave cleaner contours. The limitation is that it would fail on an object without colour (Fig.~\ref{fig:masks}).
+\paragraph{Masks.} The board is black and white and the knight has colour, so a simple rule in the HSV space can separate them. A pixel is part of the object when its saturation $S > 70$ and its value $V > 35$ (Fig.~\ref{fig:masks}).
 
 \begin{figure}[t]
 \centering
@@ -150,18 +150,18 @@ which I solved with PnP and RANSAC~\cite{fischler1981}. The pose was found in 33
 
 \paragraph{Surface reconstruction.} All the views are fused in one surface with RNb-NeuS2~\cite{bruneau2026}. The surface is the zero level of a signed distance function $f$,
 \begin{equation}
-S = \{\mathbf{x} : f(\mathbf{x}) = 0\}, \qquad \mathbf{n} = \frac{\nabla f}{\|\nabla f\|}.
+S = \{x : f(x) = 0\}, \qquad n = \frac{\nabla f}{\|\nabla f\|}.
 \end{equation}
-Each pair of normal and albedo is converted into brightness values $\mathbf{v}_k$ under some virtual lights, and the method minimizes
+Each pair of normal and albedo is converted into brightness values $v_k$ under some virtual lights, and the method minimizes
 \begin{equation}
-\min_{f,\rho} \sum_k \left\| \tilde{\mathbf{v}}_k(f,\rho) - \mathbf{v}_k \right\|_p^p + \lambda\,\mathcal{L}_{\mathrm{eik}} + \mathcal{L}_{\mathrm{mask}},
+\min_{f,\rho} \sum_k \left\| \tilde{v}_k(f,\rho) - v_k \right\|_p^p + \lambda\,\mathcal{L}_{\mathrm{eik}} + \mathcal{L}_{\mathrm{mask}},
 \end{equation}
-where $\tilde{\mathbf{v}}_k$ is rendered from the current surface. The eikonal term $\mathcal{L}_{\mathrm{eik}} = \mathbb{E}\big[(\|\nabla f\|-1)^2\big]$ keeps $f$ a real distance, and the mask term keeps the shape coherent with the contours of the object. The main advantage of this formulation is that every view constrains the same surface, so no separate partial models need to be merged afterwards. Because of the memory of the GPU I had, the optimization runs at half resolution for 20{,}000 iterations, and not all the captured views are used. Then Marching Cubes extracts a mesh of 615{,}974 triangles.
+where $\tilde{v}_k$ is rendered from the current surface. The eikonal term $\mathcal{L}_{\mathrm{eik}} = \mathbb{E}\big[(\|\nabla f\|-1)^2\big]$ keeps $f$ a real distance, and the mask term keeps the shape coherent with the contours of the object. The main advantage of this formulation is that every view constrains the same surface, so no separate partial models need to be merged afterwards. Because of the memory of the GPU I had, the optimization runs at half resolution for 20{,}000 iterations, and not all the captured views are used. Then Marching Cubes extracts a mesh of 615{,}974 triangles.
 
 \paragraph{Texture and rendering.} I imported the mesh into Houdini and applied the albedo from the pipeline as a texture. The final scene is built and rendered in Houdini Solaris, so the model can be relit under any lighting. The roughness of the wood is not measured, I set it by hand in the material, with a bump map for the small details of the surface.
 
 \subsection{Design decisions}
-My first reconstructions were not recognizable as the knight. I tried many simpler methods before arriving at this pipeline, and two failures really decided the final design. First, when I integrated the normals of each view with Poisson reconstruction, the object came out flat, with a depth of 6~mm instead of 25~mm, because the vertical walls of the knight were lost. After that, the partial models could not be fitted together. Second, when I aligned these partial models with ICP, it often converged to a mirrored solution, since the knight is almost symmetric. This is why the poses now come from the checkerboard instead of being estimated from the object. Table~\ref{tab:decisions} summarizes all the methods I tested.
+My first reconstructions were not recognizable as the knight, and I tried many simpler methods before arriving at this pipeline. Table~\ref{tab:decisions} summarizes what I tested at each step and what I kept, and the discussion (Section~\ref{sec:discussion}) explains why these attempts failed.
 \begin{table*}[!t]
 \centering
 \small
@@ -180,7 +180,16 @@ Normals & Calibrated light model & $12$--$17^\circ$ between views & SDM-UniPS \\
 \end{table*}
 
 \section{Results}
-The final model is a complete textured mesh of the knight, and it can be relit under any lighting (Fig.~\ref{fig:knight}).
+
+\subsection{Experimental protocol}
+\paragraph{Data.} The test object is a wooden chess knight, 40~mm high. I captured it in 7 orientations, each with 36 turntable views under 16 LEDs, so 4,032 raw images in total, and I kept 168 views for the reconstruction. The real dimensions of the knight were measured with a caliper.
+
+\paragraph{Resources.} The capture is fully controlled by the dome and a computer over USB. The neural steps, SDM-UniPS and RNb-NeuS2, ran on a free Kaggle GPU with 16~GB of memory. That's also why the reconstruction runs at half resolution and on only part of the views, it was the most I could fit in the memory.
+
+\paragraph{Metrics.} To check the model, I compared its height and the width of its base with the caliper. I also computed the intersection over union (IoU) between the silhouettes of the model and the masks, to see if the shape fits the contours, and the angle between the normals of the surface and the ones measured by SDM-UniPS. These last two don't measure the real accuracy though, they only show that the model agrees with its own images.
+
+\subsection{Reconstructed model}
+The final model is a complete textured mesh of the knight, and it can be relit under any lighting (Fig.~\ref{fig:knight}). A video of the dome in action and of the final model is available on the project page, \url{https://github.com/Juju-dotcom/dome-ps16}.
 
 \begin{figure*}[!t]
 \centering
@@ -205,17 +214,36 @@ Base width & 19.17~mm & 18.85~mm & +0.32~mm (1.7\%) \\
 \label{tab:size}
 \end{table}
 
-I also did two other checks to see if the model agrees with its input data. Its silhouettes overlap the masks of the object with a median IoU of 0.971, and its surface normals are different from the normals measured by photometric stereo by a median of $11.0^\circ$ (Fig.~\ref{fig:maps}, last column). These numbers show that the model is coherent with its own images. But they don't measure the absolute accuracy, because I don't have a 3D ground truth of the knight.
+I also did two other checks to see if the model agrees with its input data. Its silhouettes overlap the masks of the object with a median IoU of 0.971, and its surface normals are different from the normals measured by photometric stereo by a median of $11.0^\circ$ (Fig.~\ref{fig:maps}, last column). These two numbers show that the model is coherent with its own images.
 
-\section{Limitations and Future Work}
-The biggest limitation is that I don't have a 3D ground truth. The overall size of the knight is correct to about 2\%, but the accuracy of the surface itself and of the fine details is not measured yet. The model is also a little bigger than the real object in the two directions I measured, so there is probably a small systematic scale bias. Other limits come from my choices in the pipeline. The colour mask only works on objects with colour, the field of view limits the objects to about 12~cm, and the normals from the calibrated light model were not precise enough to be used in the final reconstruction. The reconstruction also runs at half resolution on only part of the views because of the GPU memory, so some of the detail captured by the camera is lost. Finally, only the shape and the albedo are measured. The roughness is set by hand, and transparent or very shiny materials are not supported.
+\section{Discussion}
+\label{sec:discussion}
+
+\subsection{Why the final pipeline works}
+At first I thought my problem was the reconstruction algorithm, so I kept trying new ones (Table~\ref{tab:decisions}). But looking back, almost every failure came from the inputs. The same RNb-NeuS2 that gave me a mirrored knight worked once the camera poses and the masks were fixed.
+
+The biggest change was the camera poses. When I estimated them from the object itself with ICP, the alignment often found the mirror solution, because the knight is almost symmetric. With the checkerboard glued under the object, the pose no longer depends on the shape of the object, so the symmetry problem disappears. So now I'm not guessing the pose from the object anymore, I'm measuring it from something rigid.
+
+Then there were the masks. I really expected the SAM segmentation model~\cite{kirillov2023} to be better than a simple rule, but on the knight glued on the board, it often took a part of the checkerboard with the object (Fig.~\ref{fig:masks}). And that's a problem for RNb-NeuS2, because the mask term pulls the surface toward the masks, so a bit of board in a mask can end up in the model. Since the board is only black and white and the knight has colour, a simple rule in the HSV space gave cleaner contours.
+
+For the normals, the problem actually started with the calibration of the LEDs. The mirror ball gives a good direction for each LED, because the position of the highlight only depends on where the light comes from. But it doesn't tell how far the LED is. So the distance came from the white plate taken at two heights, and this measure is much less precise, with a median error of 17~mm compared to the CAD. And my light model depends a lot on this distance, because the intensity drops with the squared distance. To see the effect, take an LED 300~mm from the object and the maximum error of 79~mm. If the model places it at 379~mm, the expected brightness is multiplied by $(300/379)^2 \approx 0.63$, and if it places it at 221~mm, by $(300/221)^2 \approx 1.84$. So the expected brightness can be off by 37 to 84\% depending on the direction of the error, which is why the normals of the same point were different by $12^\circ$ to $17^\circ$ from one view to the other. SDM-UniPS doesn't need the light positions at all, so this error just doesn't affect the pipeline anymore.
+
+The last thing was to optimize one single surface with all the views at once. With Poisson, each view gave its own partial model, the vertical walls were lost and the knight came out 6~mm thick instead of 25~mm. With RNb-NeuS2, every view constrains the same surface, so there is nothing to merge afterwards.
+
+\subsection{Advantages of the method}
+Compared to photogrammetry, the main advantage is the fine details. Photogrammetry finds the shape by matching points between photos, so it smooths out small details and it has trouble on surfaces with little texture. Here each pixel gets its own normal, so the small bumps and engravings of the knight stay in the model. The colour also comes out without the shadows and the highlights, because the network separates the albedo from the shading. That's what I need for synthetic data, since the model can then be relit under any lighting. Also, the whole capture is automatic, the only manual step is turning the object between orientations.
+
+\subsection{Limitations and future work}
+The biggest limitation is that I don't have a 3D ground truth. The overall size of the knight is correct to about 2\%, but the accuracy of the surface itself and of the fine details is not measured yet. The model is also bigger than the real object in the two directions I measured (+0.87~mm in height and +0.32~mm at the base). Since the difference has the same sign in both cases, it is probably a small systematic scale bias rather than noise. Other limits come from my choices in the pipeline. The colour mask only works on objects with colour, the field of view limits the objects to about 12~cm, and the normals from the calibrated light model were not precise enough to be used in the final reconstruction. The reconstruction also runs at half resolution on only part of the views because of the GPU memory, so some of the detail captured by the camera is lost. Finally, only the shape and the albedo are measured. The roughness is set by hand, and transparent or very shiny materials are not supported.
 
 To measure the accuracy of the surface, the next step is a validation with LEGO models, like in the MobileBrick dataset~\cite{li2023}. LEGO bricks are made with a tolerance of about 0.01~mm, and a built model is different from its 3D file by about 0.2~mm on average, so we know the exact shape without needing an expensive scanner. My plan is to build a coloured LEGO model from a 3D file, capture it with the same pipeline, and align it with its digital model to compute the Chamfer distance and the F1 score.
 
 There are also some improvements that would make the system closer to a real synthetic data tool. With a GPU with more memory, the reconstruction could run at full resolution with all the views. Capturing the roughness and the transparency of the surface, and not only the albedo, would give more realistic materials. The next objects should also be organic shapes that are hard to model by hand, because it's there that capturing a real object is the most useful. And finally, the scanned models can go in a node-based pipeline in Houdini that automatically changes the lighting, the camera, the background and the materials, to produce labelled images for training AI models.
 
-\section{Conclusion}
-In this project I built a 3D-printed LED dome for multi-view photometric stereo, and I went through all the steps, from the hardware and the calibration to a complete textured 3D model. The main thing I learned is that measuring with a rigid reference works better than estimating from the object itself, and that's why the camera poses come from a checkerboard glued under the object. The first scans were not recognizable, while the final pipeline now produces a realistic model with measured shape, normals and texture. The reconstructed knight matches the real object to about 2\% in size and agrees well with its own images. For me this is a first step towards a tool that makes the creation of realistic synthetic data from real objects faster. All the design files, the code and the assembly instructions are available on GitHub: \url{https://github.com/Juju-dotcom/dome-ps16}.
+\section{Conclusion and Recommendations}
+In this project I built an LED dome for multi-view photometric stereo and tested it on a chess knight. What my experiments show first is that the quality of the reconstruction depended mostly on the inputs. Camera poses measured with a checkerboard and masks made with a simple colour rule fixed what more complex algorithms could not fix. They also show that with LEDs this close to the object, my calibrated light model was not precise enough to give consistent normals, and that a network that doesn't need the light positions is more robust in this case. Finally, the final model is coherent with its images and matches the real dimensions to about 2\%, with a probable scale bias, but its absolute accuracy remains to be shown. All the design files, the code and the assembly instructions are available on GitHub: \url{https://github.com/Juju-dotcom/dome-ps16}.
+
+If someone wants to build a similar system, my main advice would be to use a rigid reference like a checkerboard for the camera poses, and not to estimate them from the object, especially if it's symmetric. When a result looks wrong, it's worth checking the inputs, like the poses and the masks, before changing the algorithm. I'd also capture every side of the object, even the bottom, because the network can't guess faces it never saw. And before trusting the accuracy of the model, it should be tested on an object with a known shape, like LEGO.
 
 \section*{Acknowledgments}
 I want to thank L\'eane Tremblay, student in electrical engineering, for her help with the electronics of the dome.
@@ -231,7 +259,7 @@ I want to thank L\'eane Tremblay, student in electrical engineering, for her hel
 \bibitem{wang2021} P.~Wang \emph{et al.}, ``NeuS: Learning neural implicit surfaces by volume rendering for multi-view reconstruction,'' in \emph{Proc. NeurIPS}, 2021.
 \bibitem{wang2023} Y.~Wang \emph{et al.}, ``NeuS2: Fast learning of neural implicit surfaces for multi-view reconstruction,'' in \emph{Proc. ICCV}, 2023.
 \bibitem{brument2024} B.~Brument, R.~Bruneau, Y.~Qu\'eau, J.~M\'elou, F.~Lauze, J.-D. Durou and L.~Calvet, ``RNb-NeuS: Reflectance and normal-based multi-view 3D reconstruction,'' in \emph{Proc. CVPR}, 2024.
-\bibitem{bruneau2026} Bruneau \emph{et al.}, RNb-NeuS2, 2026.
+\bibitem{bruneau2026} R.~Bruneau \emph{et al.}, ``Multi-view surface reconstruction using normal and reflectance cues,'' arXiv:2506.04115, 2025.
 \end{thebibliography}
 
 \end{document}
