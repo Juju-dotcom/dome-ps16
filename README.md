@@ -29,7 +29,7 @@ The calibration, the failed attempts and the limits are explained in the [techni
 
 ## Hardware
 
-<img src="media/dome_built.jpg" width="420" alt="The assembled dome">
+<img src="media/dome.jpg" width="420" alt="The assembled dome">
 
 - **Dome**: 2V geodesic shell, 300 mm radius, 40 panels printed in black ASA.
 - **Lights**: 16 Luxeon LEDs on three rings, driven by an LM317 constant-current source (about 320 mA), one LED on at a time.
