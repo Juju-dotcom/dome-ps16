@@ -14,6 +14,17 @@ https://github.com/user-attachments/assets/494b2306-2f13-4a4d-8374-2b155fa25d78
 
 I designed, 3D printed, wired and paid for it myself during my master's at Polytechnique Montréal (fall 2026).
 
+## Technical paper
+
+<a href="https://juju-dotcom.github.io/dome-ps16/paper/Dome_PS16_technical_paper.pdf"><img src="media/paper_page1.png" width="280" align="right" alt="First page of the technical paper"></a>
+
+**[3D Reconstruction by Multi-View Photometric Stereo with a Custom-Built LED Dome](https://juju-dotcom.github.io/dome-ps16/paper/Dome_PS16_technical_paper.pdf)**<br>
+Justin Desrochers, Polytechnique Montréal, 2026 · [PDF](https://juju-dotcom.github.io/dome-ps16/paper/Dome_PS16_technical_paper.pdf) · [LaTeX source](paper/main.tex)
+
+**Abstract.** In this project I built a low-cost LED dome for multi-view photometric stereo. I designed it, 3D printed it, wired it and assembled it myself from scratch. The dome has 16 calibrated LEDs, an industrial camera and a motorized turntable, and everything is controlled by one microcontroller. A full scan, under every light and for every angle of the turntable, is launched with a single command from the computer. To know where the camera is, I glued the object on a checkerboard, and then all the images are fused in one textured mesh with a neural photometric stereo network and a neural signed distance surface. On a chess knight of 40 mm, the final model matches the real dimensions to about 2% and it agrees with the input silhouettes with a median IoU of 0.971. The motivation is to reduce the domain gap between synthetic training data and real images, by capturing real objects instead of modelling them by hand.
+
+<br clear="right">
+
 ## Results
 
 ![Reconstructed chess knight, rendered in Houdini](media/knight_render.jpg)
